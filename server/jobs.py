@@ -51,9 +51,14 @@ class JobManager:
         total = len(items)
         for index, (name, data) in enumerate(items):
             file_result = job.files[index]
+
+            def on_progress(frac, _index=index):
+                job.progress = (_index + frac) / total
+
             try:
                 image = Image.open(io.BytesIO(data)).convert("RGB")
-                result = self.upscale_fn(image, job.options["content"], job.options["scale"])
+                result = self.upscale_fn(image, job.options["content"],
+                                         job.options["scale"], progress=on_progress)
                 out_path = out_dir / f"{Path(name).stem}_x{job.options['scale']}_{index}.png"
                 result.save(out_path)
                 file_result.output_path = str(out_path)

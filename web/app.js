@@ -25,6 +25,7 @@ async function pollJob(jobId) {
   while (true) {
     const status = await (await fetch(`/api/jobs/${jobId}`)).json();
     byId("bar").value = status.progress;
+    byId("pct").textContent = Math.round(status.progress * 100) + "%";
     renderFiles(status.files);
     if (status.status === "done") return;
     await new Promise((resolve) => setTimeout(resolve, 500));

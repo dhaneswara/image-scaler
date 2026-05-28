@@ -13,7 +13,7 @@ def _png_bytes(size=(8, 8), color=(100, 150, 200)):
     return buf.getvalue()
 
 
-def _fake_upscale(image, content, scale):
+def _fake_upscale(image, content, scale, progress=None):
     return image.resize((image.width * scale, image.height * scale))
 
 

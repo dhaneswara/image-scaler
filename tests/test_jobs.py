@@ -12,7 +12,7 @@ def _png(size=(8, 8), color=(100, 150, 200)):
     return buf.getvalue()
 
 
-def _stub_upscale(image, content, scale):
+def _stub_upscale(image, content, scale, progress=None):
     return image.resize((image.width * scale, image.height * scale))
 
 
@@ -65,3 +65,20 @@ def test_result_path_single_vs_zip(tmp_path):
     _wait(mgr.get(many))
     _, media_many, _ = mgr.result_path(many)
     assert media_many == "application/zip"
+
+
+def test_progress_callback_is_wired(tmp_path):
+    calls = []
+
+    def upscale_with_progress(image, content, scale, progress=None):
+        assert callable(progress)
+        progress(0.5)
+        calls.append(0.5)
+        return image.resize((image.width * scale, image.height * scale))
+
+    mgr = JobManager(tmp_path, upscale_with_progress)
+    job_id = mgr.create([("a.png", _png())], {"scale": 2, "content": "photo"})
+    job = _wait(mgr.get(job_id))
+    assert job.status == "done"
+    assert job.progress == 1.0
+    assert calls == [0.5]
