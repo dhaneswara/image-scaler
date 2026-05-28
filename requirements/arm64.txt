@@ -1,0 +1,4 @@
+-r base.txt
+# Plan 1 runs on CPU on ARM. Plan 2 (NPU) swaps this for onnxruntime-qnn,
+# which has only a cp312 win-arm64 wheel (needs Python 3.12).
+onnxruntime>=1.18
