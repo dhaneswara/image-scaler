@@ -45,7 +45,12 @@ byId("form").addEventListener("submit", async (event) => {
   byId("download").hidden = true;
   byId("bar").value = 0;
 
-  const { job_id } = await (await fetch("/api/jobs", { method: "POST", body: form })).json();
+  const response = await fetch("/api/jobs", { method: "POST", body: form });
+  if (!response.ok) {
+    renderFiles([{ name: "upload", status: "error", error: `request failed (${response.status})` }]);
+    return;
+  }
+  const { job_id } = await response.json();
   await pollJob(job_id);
 
   const download = byId("download");

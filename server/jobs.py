@@ -1,9 +1,12 @@
+import io
 import threading
 import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+
+from PIL import Image
 
 
 @dataclass
@@ -33,7 +36,7 @@ class JobManager:
         self.executor = ThreadPoolExecutor(max_workers=max_workers)
 
     def create(self, items, options):
-        """items: list[(name, PIL.Image)]; options: {'scale': int, 'content': str}."""
+        """items: list[(name, image_bytes)]; options: {'scale': int, 'content': str}."""
         job_id = uuid.uuid4().hex
         job = Job(id=job_id, options=options,
                   files=[FileResult(name=name) for name, _ in items])
@@ -46,15 +49,16 @@ class JobManager:
         out_dir = self.work_dir / job.id
         out_dir.mkdir(parents=True, exist_ok=True)
         total = len(items)
-        for index, (name, image) in enumerate(items):
+        for index, (name, data) in enumerate(items):
             file_result = job.files[index]
             try:
+                image = Image.open(io.BytesIO(data)).convert("RGB")
                 result = self.upscale_fn(image, job.options["content"], job.options["scale"])
-                out_path = out_dir / f"{Path(name).stem}_x{job.options['scale']}.png"
+                out_path = out_dir / f"{Path(name).stem}_x{job.options['scale']}_{index}.png"
                 result.save(out_path)
                 file_result.output_path = str(out_path)
                 file_result.status = "done"
-            except Exception as exc:  # report per-file; keep batch going
+            except Exception as exc:  # decode or upscale failure: isolate per file
                 file_result.status = "error"
                 file_result.error = str(exc)
             job.progress = (index + 1) / total

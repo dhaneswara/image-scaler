@@ -66,3 +66,16 @@ def test_batch_returns_zip(tmp_path):
 
 def test_unknown_job_404(tmp_path):
     assert _client(tmp_path).get("/api/jobs/nope").status_code == 404
+
+
+def test_batch_with_corrupt_file_isolated(tmp_path):
+    client = _client(tmp_path)
+    response = client.post(
+        "/api/jobs",
+        data={"scale": "2", "content": "photo"},
+        files=[("files", ("good.png", _png_bytes(), "image/png")),
+               ("files", ("bad.png", b"not an image", "image/png"))])
+    assert response.status_code == 200
+    job_id = response.json()["job_id"]
+    status = _poll(client, job_id)
+    assert [f["status"] for f in status["files"]] == ["done", "error"]

@@ -1,8 +1,15 @@
+import io
 import time
 
 from PIL import Image
 
 from server.jobs import JobManager
+
+
+def _png(size=(8, 8), color=(100, 150, 200)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def _stub_upscale(image, content, scale):
@@ -18,41 +25,42 @@ def _wait(job, timeout=5.0):
 
 def test_single_job_completes(tmp_path):
     mgr = JobManager(tmp_path, _stub_upscale)
-    job_id = mgr.create([("a.png", Image.new("RGB", (8, 8)))],
-                        {"scale": 4, "content": "photo"})
+    job_id = mgr.create([("a.png", _png())], {"scale": 4, "content": "photo"})
     job = _wait(mgr.get(job_id))
     assert job.status == "done"
     assert job.files[0].status == "done"
     assert job.progress == 1.0
 
 
-def test_batch_continues_after_one_failure(tmp_path):
-    def flaky(image, content, scale):
-        if image.width == 1:
-            raise ValueError("bad image")
-        return image.resize((image.width * scale, image.height * scale))
-
-    mgr = JobManager(tmp_path, flaky)
+def test_batch_continues_after_corrupt_file(tmp_path):
+    mgr = JobManager(tmp_path, _stub_upscale)
     job_id = mgr.create(
-        [("ok.png", Image.new("RGB", (8, 8))),
-         ("bad.png", Image.new("RGB", (1, 1))),
-         ("ok2.png", Image.new("RGB", (8, 8)))],
+        [("ok.png", _png()),
+         ("bad.png", b"not an image"),
+         ("ok2.png", _png())],
         {"scale": 2, "content": "photo"})
     job = _wait(mgr.get(job_id))
     assert [f.status for f in job.files] == ["done", "error", "done"]
-    assert "bad image" in job.files[1].error
+    assert job.files[1].error  # a decode error message was recorded
+
+
+def test_batch_same_stem_no_overwrite(tmp_path):
+    mgr = JobManager(tmp_path, _stub_upscale)
+    job_id = mgr.create([("img.png", _png()), ("img.png", _png())],
+                        {"scale": 2, "content": "photo"})
+    job = _wait(mgr.get(job_id))
+    paths = {f.output_path for f in job.files}
+    assert len(paths) == 2  # distinct output files, no overwrite
 
 
 def test_result_path_single_vs_zip(tmp_path):
     mgr = JobManager(tmp_path, _stub_upscale)
-    one = mgr.create([("a.png", Image.new("RGB", (8, 8)))],
-                     {"scale": 2, "content": "photo"})
+    one = mgr.create([("a.png", _png())], {"scale": 2, "content": "photo"})
     _wait(mgr.get(one))
     _, media_one, _ = mgr.result_path(one)
     assert media_one == "image/png"
 
-    many = mgr.create([("a.png", Image.new("RGB", (8, 8))),
-                       ("b.png", Image.new("RGB", (8, 8)))],
+    many = mgr.create([("a.png", _png()), ("b.png", _png())],
                       {"scale": 2, "content": "photo"})
     _wait(mgr.get(many))
     _, media_many, _ = mgr.result_path(many)

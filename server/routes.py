@@ -1,8 +1,5 @@
-import io
-
 from fastapi import File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from PIL import Image
 
 from engine.providers import expected_device_label
 
@@ -18,9 +15,7 @@ def register_routes(app, manager):
                          content: str = Form(...)):
         items = []
         for upload in files:
-            data = await upload.read()
-            image = Image.open(io.BytesIO(data)).convert("RGB")
-            items.append((upload.filename, image))
+            items.append((upload.filename, await upload.read()))
         job_id = manager.create(items, {"scale": scale, "content": content})
         return {"job_id": job_id}
 
