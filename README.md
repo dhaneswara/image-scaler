@@ -8,64 +8,147 @@ A 100%-local image upscaler: a small FastAPI server serves a browser UI and runs
 - **Scale** 2× / 4×, **content model** Photo or Anime/Art
 - **Live progress** bar (per-tile), single-image download or a **zip** for batches
 - **Runs anywhere on Windows**: GPU on x64 (DirectML), native CPU on ARM64, with an
-  automatic CPU fallback. (NPU is a work-in-progress — see below.)
+  automatic CPU fallback. (NPU is a work-in-progress — see [the end](#npu-acceleration-plan-2--status--whats-left).)
 
 ---
 
-## Quick start (Windows)
+## Requirements
+
+| Need | Details |
+|---|---|
+| **OS** | Windows 10/11 (x64 or ARM64). `run.ps1` is PowerShell; other OSes work via [manual setup](#manual-setup--other-platforms). |
+| **Python** | 3.11–3.14, **built for your CPU architecture** (x64 *or* ARM64). Install from [python.org](https://www.python.org/downloads/windows/) — pick **"Windows installer (64-bit)"** on an Intel/AMD PC, or **"Windows installer (ARM64)"** on a Snapdragon/ARM PC. ⚠️ Don't rely on the bare `python` command — on Windows it's often a non-functional Microsoft Store stub. `run.ps1` finds the real interpreter for you. |
+| **PowerShell** | Built into Windows (used to launch). |
+| **Internet** | Needed **once** for first run (pip downloads dependencies) and to generate models. The UI also pulls two web fonts (it falls back to system fonts offline). After setup, upscaling itself is fully offline. |
+| **Model files** | The AI weights (~5–18 MB each) are **not bundled** — you generate or copy them once. See [Get the model files](#3-get-the-model-files). |
+| **GPU (optional)** | On x64, any DirectX-12 GPU is used automatically via DirectML — **no CUDA needed**. Without one it runs on CPU. |
+| **Disk** | ~400 MB for the runtime venv + models. (Generating models temporarily needs PyTorch, ~200 MB more.) |
+
+---
+
+## Install & run (Windows, step by step)
+
+### 1. Install Python (matching your CPU)
+
+Download and install from [python.org](https://www.python.org/downloads/windows/):
+the **64-bit** installer on an Intel/AMD PC, or the **ARM64** installer on a
+Snapdragon/ARM PC. Tick **"Add python.exe to PATH"** during install.
+
+Verify it's the right architecture (should print `win-amd64` on x64, or
+`win-arm64` on ARM):
 
 ```powershell
-.\run.ps1
+python -c "import sysconfig; print(sysconfig.get_platform())"
 ```
 
-`run.ps1` finds a native interpreter for your CPU, creates `.venv`, installs the
-matching ONNX Runtime, and launches the app — your browser opens at
-<http://127.0.0.1:8000/>. Then drop in an image, pick scale + content, and click
-**Upscale**.
+> If that errors with *"Python was not found… Microsoft Store"*, the Store stub is
+> shadowing real Python — (re)install from python.org. `run.ps1` doesn't depend on
+> this command, but it confirms your install is correct.
 
-> **You need the model files first** — see [Getting the models](#getting-the-models).
-> Without them, the UI loads but each upscale reports "model not found".
-
-### What `run.ps1` installs
-
-| Machine | ONNX Runtime | Device |
-|---|---|---|
-| x64 (Intel/AMD) | `onnxruntime-directml` | **GPU** (DirectML) |
-| ARM64 (Snapdragon) | `onnxruntime` (base) | **CPU** (native) |
-
-It calls the venv's Python directly and avoids the bare `python` alias (which on
-Windows can be a non-functional Microsoft Store stub).
-
----
-
-## Getting the models
-
-The ONNX weights are **not** committed (they live in `models/`, which is
-gitignored). Generate them once with the bundled converter, then reuse/copy them.
+### 2. Get the project
 
 ```powershell
-# In a torch-capable environment (CPU is fine):
+git clone <your-repo-url> image-upscaler
+cd image-upscaler
+```
+
+(Or just copy the project folder onto the machine and `cd` into it.)
+
+### 3. Get the model files
+
+The app needs two ONNX files in a `models/` folder:
+`realesr-general-x4v3.onnx` (Photo) and `realesrgan-x4plus-anime.onnx` (Anime).
+
+**Option A — copy them** (fastest): if you already generated them on another
+machine, copy both `.onnx` files into `models/`. They're self-contained and
+portable across machines/architectures.
+
+**Option B — generate them** (one-time, needs PyTorch):
+
+```powershell
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install onnx onnxscript
 python scripts/convert_to_onnx.py
 ```
 
-This downloads the official Real-ESRGAN `.pth` weights and exports two
-self-contained ONNX files into `models/`:
+This downloads the official Real-ESRGAN weights and exports the two ONNX files
+into `models/`. The converter **vendors the model architectures**, so it needs
+only `torch` (+ `onnx`/`onnxscript`) — not the `basicsr`/`realesrgan` packages,
+which don't build on recent Python. PyTorch wheels are easiest on x64 (or x64
+under emulation); if `torch` won't install for your interpreter, generate the
+files on another machine and copy them (Option A).
 
-- `realesr-general-x4v3.onnx` — Photo (SRVGGNetCompact)
-- `realesrgan-x4plus-anime.onnx` — Anime/Art (RRDBNet)
+### 4. Launch
 
-The converter **vendors the model architectures**, so it needs only `torch` (plus
-`onnx`/`onnxscript` for export) — not the `basicsr`/`realesrgan` packages, which
-don't build on recent Python.
+```powershell
+.\run.ps1
+```
 
-**Notes**
-- `torch` Windows wheels are easiest on x64 (or x64-under-emulation). If `torch`
-  has no wheel for your interpreter, generate the models on another machine — the
-  resulting `.onnx` files are portable; just copy them into `models/`.
-- Optional: host the two `.onnx` files and fill `url` + `sha256` in
-  `engine/models.py` to enable download-on-first-run instead of manual copying.
+`run.ps1` will:
+1. find a native interpreter for your CPU,
+2. create a `.venv` and install the matching ONNX Runtime
+   (`onnxruntime-directml` on x64 → GPU; base `onnxruntime` on ARM → CPU),
+3. start the server and open <http://127.0.0.1:8000/> in your browser.
+
+> **If PowerShell blocks the script** ("running scripts is disabled"), launch it
+> bypassing the policy for this one run:
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\run.ps1
+> ```
+
+### 5. Use it
+
+Drag an image (or several) onto the dropzone, choose **scale** (2×/4×) and
+**model** (Photo/Anime), and click **UPSCALE**. The result previews inline with a
+download button; batches download as a `.zip`. First run is slower (the model
+loads); subsequent runs are quicker.
+
+To stop the app, press `Ctrl+C` in the PowerShell window.
+
+---
+
+## Install on another machine
+
+The project is portable. On the new machine:
+
+1. **Install Python** for *that* machine's architecture (step 1 above) — an x64 PC
+   needs x64 Python, an ARM PC needs ARM64 Python.
+2. **Copy the project folder** (or `git clone`). Don't copy `.venv/` between
+   machines — it's rebuilt locally and is architecture-specific.
+3. **Provide the models**: copy `models/*.onnx` from this machine into the new
+   `models/` folder (they're portable), or regenerate them (step 3, Option B).
+4. **Run `.\run.ps1`.** It auto-detects the architecture and installs the right
+   runtime — so the **same command** gives you **GPU (DirectML) on an x64 PC** and
+   **native CPU on an ARM PC** with no changes.
+
+That's it — no per-machine config edits.
+
+---
+
+## Manual setup / other platforms
+
+`run.ps1` is just a convenience wrapper. To set up by hand (or on Linux/macOS,
+where the Python code runs but the launch script doesn't):
+
+```bash
+# 1. create a venv with a native interpreter
+python -m venv .venv
+
+# 2. install runtime deps (pick the file for your platform)
+#    Windows x64 (GPU):   requirements/x64.txt
+#    Windows ARM64 (CPU): requirements/arm64.txt
+#    Linux/macOS:         requirements/base.txt + `pip install onnxruntime`
+.venv/Scripts/python -m pip install -r requirements/x64.txt    # Windows
+# .venv/bin/python  -m pip install -r requirements/base.txt onnxruntime   # Linux/macOS
+
+# 3. put the two .onnx files in models/  (see "Get the model files")
+
+# 4. run
+.venv/Scripts/python main.py        # Windows
+# .venv/bin/python main.py          # Linux/macOS
+```
+
+Then open <http://127.0.0.1:8000/>.
 
 ---
 
@@ -79,7 +162,7 @@ Measured on a Snapdragon (Windows-ARM64) machine, photo model, 4×:
 | 512×512 | 26.2 s | **13.3 s** |
 | 768×768 | 52.4 s | **24.7 s** |
 
-So native ARM64 is ~2× faster than the emulated x64 interpreter — make sure
+Native ARM64 is ~2× faster than the emulated x64 interpreter — so make sure
 `.venv` is built with a **native ARM64** Python (`run.ps1` does this). For large
 photos, CPU is still minutes; the **x64 machine's DirectML GPU is the fastest
 path** today.
@@ -98,7 +181,7 @@ server/    ── FastAPI layer
   jobs.py        background worker (single + batch), per-file isolation, zip
   routes.py      /api/device, /api/jobs (create/status/result)
   app.py         app factory; mounts the static UI
-web/       ── vanilla HTML/CSS/JS UI (safe DOM updates, polling progress)
+web/       ── vanilla HTML/CSS/JS UI ("ENHANCE" console; safe DOM updates)
 scripts/   ── convert_to_onnx.py (one-time weight -> ONNX)
 main.py    ── launcher (uvicorn + open browser)
 run.ps1    ── Windows setup + launch
@@ -113,7 +196,7 @@ then Lanczos-downscales.
 ## Development
 
 ```powershell
-# install runtime + test deps into .venv (see run.ps1 for the native-interpreter trick)
+# install runtime + test deps into .venv
 .venv\Scripts\python -m pip install -r requirements/arm64.txt -r requirements/dev.txt  # or x64.txt
 .venv\Scripts\python -m pytest -q
 ```
@@ -123,6 +206,20 @@ FastAPI's `TestClient`. `tests/test_e2e_real_model.py` runs the real models when
 present and skips cleanly when not.
 
 Design docs: `docs/superpowers/specs/` (spec) and `docs/superpowers/plans/` (plan).
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| **"Python was not found; … Microsoft Store"** | The bare `python` is a Store stub. Install real Python from python.org (matching your CPU arch). `run.ps1` searches `…\Programs\Python\Python3*` and Program Files for a real interpreter. |
+| **`run.ps1` won't run** ("scripts is disabled") | `powershell -ExecutionPolicy Bypass -File .\run.ps1` |
+| **"No native win-arm64 / win-amd64 Python found"** | Your installed Python's architecture doesn't match the CPU. Install the right python.org build (ARM64 installer on ARM, 64-bit on x64). |
+| **Each upscale says "model not found"** | The `models/*.onnx` files are missing — see [Get the model files](#3-get-the-model-files). |
+| **It's slow / looks stuck** | Big images take minutes on CPU; watch the progress %. Use the **x64 GPU** machine for speed, or ensure ARM uses a **native** (not emulated) Python. |
+| **Port 8000 already in use** | Stop the other process, or edit the port in `main.py`. |
+| **The page looks unstyled** | The web fonts couldn't load (offline) — harmless, it falls back to system fonts. |
 
 ---
 
