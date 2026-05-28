@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local Image Upscaler</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main>
+    <h1>Local Image Upscaler</h1>
+    <p class="device">Device: <span id="device">…</span></p>
+
+    <form id="form">
+      <input type="file" id="files" accept="image/*" multiple required />
+      <label>Scale
+        <select id="scale">
+          <option value="4">4×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
+      <label>Content
+        <select id="content">
+          <option value="photo">Photo</option>
+          <option value="anime">Anime / Art</option>
+        </select>
+      </label>
+      <button type="submit">Upscale</button>
+    </form>
+
+    <section id="status" hidden>
+      <progress id="bar" max="1" value="0"></progress>
+      <ul id="files-list"></ul>
+      <a id="download" hidden>Download result</a>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
