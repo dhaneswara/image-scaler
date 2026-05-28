@@ -3,38 +3,94 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Local Image Upscaler</title>
+  <title>ENHANCE — local image upscaler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <main>
-    <h1>Local Image Upscaler</h1>
-    <p class="device">Device: <span id="device">…</span></p>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="scan" aria-hidden="true"></div>
 
-    <form id="form">
-      <input type="file" id="files" accept="image/*" multiple required />
-      <label>Scale
-        <select id="scale">
-          <option value="4">4×</option>
-          <option value="2">2×</option>
-        </select>
-      </label>
-      <label>Content
-        <select id="content">
-          <option value="photo">Photo</option>
-          <option value="anime">Anime / Art</option>
-        </select>
-      </label>
-      <button type="submit">Upscale</button>
-    </form>
+  <main class="console">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">◢◣</span>
+        <h1 class="brand-name">ENHANCE</h1>
+        <span class="brand-sub">local&nbsp;·&nbsp;real-esrgan</span>
+      </div>
+      <div class="readout" title="active compute device">
+        <span class="readout-dot" aria-hidden="true"></span>
+        <span class="readout-key">DEVICE</span>
+        <span class="readout-val" id="device">····</span>
+      </div>
+    </header>
 
-    <section id="status" hidden>
-      <progress id="bar" max="1" value="0"></progress>
-      <p id="pct"></p>
-      <ul id="files-list"></ul>
-      <a id="download" hidden>Download result</a>
+    <section class="stage">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="files" accept="image/*" multiple hidden />
+        <span class="reg tl" aria-hidden="true"></span>
+        <span class="reg tr" aria-hidden="true"></span>
+        <span class="reg bl" aria-hidden="true"></span>
+        <span class="reg br" aria-hidden="true"></span>
+        <img class="dz-thumb" id="dzThumb" alt="" hidden />
+        <span class="dz-inner" id="dzInner">
+          <span class="dz-glyph" aria-hidden="true">+</span>
+          <span class="dz-title" id="dzTitle">DROP IMAGE(S)</span>
+          <span class="dz-hint" id="dzHint">or click to browse &nbsp;·&nbsp; png / jpg / webp</span>
+        </span>
+      </label>
     </section>
+
+    <section class="controls">
+      <div class="ctl">
+        <span class="ctl-key">SCALE</span>
+        <div class="seg" id="scaleSeg" role="group" aria-label="scale factor">
+          <button type="button" class="seg-btn is-active" data-value="4">4×</button>
+          <button type="button" class="seg-btn" data-value="2">2×</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span class="ctl-key">MODEL</span>
+        <div class="seg" id="contentSeg" role="group" aria-label="content model">
+          <button type="button" class="seg-btn is-active" data-value="photo">PHOTO</button>
+          <button type="button" class="seg-btn" data-value="anime">ANIME</button>
+        </div>
+      </div>
+      <button type="button" class="run" id="runBtn" disabled>
+        <span class="run-label">UPSCALE</span>
+        <span class="run-arrow" aria-hidden="true">→</span>
+      </button>
+    </section>
+
+    <section class="output" id="output" hidden>
+      <div class="meter">
+        <div class="meter-track"><div class="meter-fill" id="bar"></div></div>
+        <span class="meter-pct" id="pct">0%</span>
+      </div>
+      <ul class="log" id="log" aria-live="polite"></ul>
+
+      <div class="result" id="result" hidden>
+        <figure class="result-frame">
+          <span class="reg tl" aria-hidden="true"></span>
+          <span class="reg tr" aria-hidden="true"></span>
+          <span class="reg bl" aria-hidden="true"></span>
+          <span class="reg br" aria-hidden="true"></span>
+          <img id="resultImg" alt="upscaled result" />
+          <figcaption class="result-cap" id="resultCap">OUTPUT</figcaption>
+        </figure>
+        <a id="download" class="download" download>↓&nbsp;&nbsp;DOWNLOAD</a>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span>tiled · feathered · on-device</span>
+      <span class="footnote-rule" aria-hidden="true"></span>
+      <span>no uploads leave this machine</span>
+    </footer>
   </main>
+
   <script src="/app.js"></script>
 </body>
 </html>
