@@ -6,7 +6,7 @@
 
 **Architecture:** A FastAPI server bound to `127.0.0.1` serves a static browser UI and runs upscaling on a background worker thread. A web-independent `engine` package (provider selection, tiling, model management, upscaling) is unit-tested on CPU with a fake ONNX session; a thin `server` layer exposes upload/status/result endpoints.
 
-**Tech Stack:** Python 3.12, FastAPI, uvicorn, ONNX Runtime (`-directml` on x64 / `-qnn` on arm64 / base CPU for dev), Pillow, NumPy. Vanilla HTML/CSS/JS frontend. pytest + httpx for tests.
+**Tech Stack:** Python 3.13/3.14 (native arm64 on the Snapdragon machine), FastAPI, uvicorn, ONNX Runtime (`-directml` GPU on x64 / base CPU on ARM for Plan 1), Pillow, NumPy. Vanilla HTML/CSS/JS frontend. pytest + httpx for tests. (NPU via `onnxruntime-qnn` is Plan 2 and requires Python 3.12 on win-arm64 — only a cp312 wheel exists.)
 
 **Scope:** This is **Plan 1 of 2**. It delivers a working upscaler (GPU on x64, CPU on ARM). **Plan 2** (ARM NPU via QNN) is written separately after Task 9 here, because its concrete steps depend on the hardware spike. ARM NPU acceleration is therefore intentionally **out of scope for this plan**.
 
@@ -67,7 +67,7 @@ models/
 `requirements/base.txt`:
 ```text
 fastapi>=0.110
-uvicorn[standard]>=0.29
+uvicorn>=0.29
 python-multipart>=0.0.9
 pillow>=10.0
 numpy>=1.26
@@ -82,7 +82,9 @@ onnxruntime-directml>=1.18
 `requirements/arm64.txt`:
 ```text
 -r base.txt
-onnxruntime-qnn>=1.18
+# Plan 1 runs on CPU on ARM. Plan 2 (NPU) swaps this for onnxruntime-qnn,
+# which has only a cp312 win-arm64 wheel (needs Python 3.12).
+onnxruntime>=1.18
 ```
 
 `requirements/dev.txt`:
