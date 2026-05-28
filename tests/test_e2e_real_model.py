@@ -17,7 +17,13 @@ def _models_available():
 @pytest.mark.skipif(not _models_available(),
                     reason="ONNX models not present; run scripts/convert_to_onnx.py")
 def test_real_photo_upscale_4x():
-    img = Image.new("RGB", (32, 32), (128, 64, 32))
+    color = (128, 64, 32)
+    img = Image.new("RGB", (32, 32), color)
     out = upscale(img, "photo", scale=4)
     assert out.size == (128, 128)
-    assert np.array(out).std() < 30  # a solid-colour input stays roughly solid
+    # A solid-colour input must stay spatially uniform with its colour preserved.
+    # (Total std is dominated by inter-channel differences, not spatial variation,
+    # so check per-channel spatial std is ~zero and the mean matches the input.)
+    pixels = np.array(out).astype(np.float32).reshape(-1, 3)
+    assert (pixels.std(axis=0) < 5).all()
+    assert np.allclose(pixels.mean(axis=0), color, atol=10)
